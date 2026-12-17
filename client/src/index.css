@@ -102,7 +102,7 @@ input:focus, textarea:focus { border-color: #7770e5; box-shadow: 0 0 0 4px rgba(
 .attach-button { flex: 0 0 auto; width: 36px; height: 36px; margin-bottom: 2px; border: 0; border-radius: 11px; color: #665dd0; background: #f1f0ff; font-size: 23px; line-height: 1; }
 .send-button { flex: 0 0 auto; min-width: 64px; height: 36px; margin-bottom: 2px; border: 0; border-radius: 10px; color: #fff; background: #6258d6; font-size: 12px; font-weight: 800; }.composer-help { margin: 8px 4px 0; color: #9a9eb5; font-size: 10px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
-.room-welcome { position: relative; display: grid; min-height: 100%; place-content: center; overflow: hidden; padding: 45px; color: #697092; text-align: center; }.room-welcome .creature-garden { opacity: .3; }.room-welcome > *:not(.creature-garden) { position: relative; max-width: 510px; }.room-welcome .eyebrow { margin: 0 auto 12px; }.room-welcome h1 { margin: 0; color: #343967; font-size: clamp(31px, 4vw, 50px); letter-spacing: -.06em; line-height: 1.05; }.room-welcome p:last-child { margin: 16px 0 0; line-height: 1.65; }
+.room-welcome { position: relative; display: grid; min-height: 100%; place-content: center; overflow: hidden; padding: 45px; color: #697092; text-align: center; }.room-welcome .creature-garden { opacity: .3; }.room-welcome > *:not(.creature-garden):not(.room-welcome-menu) { position: relative; max-width: 510px; }.room-welcome .eyebrow { margin: 0 auto 12px; }.room-welcome h1 { margin: 0; color: #343967; font-size: clamp(31px, 4vw, 50px); letter-spacing: -.06em; line-height: 1.05; }.room-welcome p:last-child { margin: 16px 0 0; line-height: 1.65; }
 .room-welcome .room-welcome-notice { width: min(100%, 510px); margin: 14px auto 0; padding: 11px 14px; border-radius: 12px; color: #745440; background: #fff5e7; font-size: 13px; line-height: 1.5; }.room-welcome-action { justify-self: center; min-height: 42px; margin-top: 14px; padding: 0 16px; border: 0; border-radius: 12px; color: #fff; background: #6258d6; font-weight: 800; }.room-welcome-action:hover { background: #5147c5; }
 
 @media (max-width: 860px) {
@@ -111,6 +111,32 @@ input:focus, textarea:focus { border-color: #7770e5; box-shadow: 0 0 0 4px rgba(
 }
 @media (max-width: 480px) {
   .auth-story { min-height: 365px; }.auth-copy h1 { font-size: 37px; }.auth-copy > p:last-child { font-size: 14px; }.auth-panel { padding: 36px 20px; }.auth-card-heading h2 { font-size: 29px; }.creature-sun { display: none; }.chat-header { align-items: start; gap: 9px; }.chat-header-leading { align-items: flex-start; gap: 8px; }.chat-header p:last-child { max-width: 132px; }.mobile-rooms-button { min-height: 34px; padding: 0 8px; font-size: 11px; }.safety-banner { margin-top: 13px; }.safety-banner p { font-size: 11px; }.message { width: 100%; }.message-media img, .message-media video { width: min(230px, 100%); max-height: 240px; }.composer { padding-bottom: max(10px, env(safe-area-inset-bottom)); }.send-button { min-width: 55px; }.composer-help { line-height: 1.4; }.room-welcome { padding: 35px 22px; }
+}
+@media (max-width: 600px) {
+  .app-shell { min-height: 100vh; min-height: 100dvh; height: 100vh; height: 100dvh; }
+  .room-sidebar { padding-top: max(20px, env(safe-area-inset-top, 0px)); padding-bottom: max(17px, env(safe-area-inset-bottom, 0px)); }
+  .compact-form input { min-height: 44px; font-size: 16px; }
+  .compact-form button { flex-basis: 44px; min-height: 44px; }
+  .chat-area { height: 100%; }
+  .chat-header { flex-wrap: wrap; gap: 10px; padding: calc(12px + env(safe-area-inset-top, 0px)) 14px 12px; }
+  .chat-header-leading { flex: 1 1 190px; min-width: 0; align-items: center; gap: 8px; }
+  .chat-header-leading > div { min-width: 0; }
+  .chat-header h1 { overflow-wrap: anywhere; font-size: 18px; line-height: 1.15; }
+  .chat-header p:last-child { max-width: none; font-size: 12px; line-height: 1.3; }
+  .mobile-rooms-button { min-height: 42px; padding: 0 10px; font-size: 12px; }
+  .share-button { min-height: 42px; margin-left: auto; padding: 0 12px; white-space: nowrap; }
+  .safety-banner { gap: 8px; margin: 12px 14px 0; padding: 10px 11px; }
+  .messages { gap: 14px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 14px; }
+  .message { width: min(100%, 680px); }
+  .message-body, .message-media, .message-actions { margin-left: 34px; }
+  .message-own .message-body, .message-own .message-media, .message-own .message-actions { margin-right: 34px; margin-left: 0; }
+  .composer { padding: 0 12px max(10px, env(safe-area-inset-bottom, 0px)); }
+  .composer-row { gap: 6px; padding: 6px; }
+  .composer-row textarea { flex: 1 1 auto; width: 0; min-width: 0; min-height: 42px; padding: 10px 2px; font-size: 16px; resize: none; }
+  .attach-button { width: 40px; height: 40px; margin-bottom: 0; }
+  .send-button { min-width: 52px; height: 40px; margin-bottom: 0; }
+  .room-welcome { min-height: 0; overflow-y: auto; padding: 64px 22px 32px; }
+  .room-welcome-menu { top: calc(12px + env(safe-area-inset-top, 0px)); left: 14px; min-height: 42px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
 
