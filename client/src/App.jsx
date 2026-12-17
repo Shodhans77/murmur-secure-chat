@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { io } from "socket.io-client";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 
-const SERVER_URL = import.meta.env.VITE_SERVER_URL || "http://localhost:4000";
+const SERVER_URL = import.meta.env.VITE_SERVER_URL || (import.meta.env.DEV ? "http://localhost:4000" : "");
 const MAX_FILE_SIZE = 25 * 1024 * 1024;
 const MAX_ATTACHMENTS = 4;
 const ACCEPTED_TYPES = new Set([
@@ -22,6 +22,28 @@ function friendlyError(error) {
   if (message.toLowerCase().includes("invalid login")) return "That email or password is not correct.";
   if (message.toLowerCase().includes("password")) return "Use a password with at least 8 characters.";
   return message || "Something went wrong. Please try again.";
+}
+
+async function getConnectionToken() {
+  let current;
+  try {
+    current = await supabase.auth.getSession();
+  } catch {
+    return null;
+  }
+  const session = current.data.session;
+  if (current.error || !session?.access_token) return null;
+
+  try {
+    const refreshed = await supabase.auth.refreshSession();
+    if (!refreshed.error && refreshed.data.session?.access_token) {
+      return refreshed.data.session.access_token;
+    }
+  } catch {
+    // A usable, unexpired token can still connect during a temporary auth outage.
+  }
+
+  return session.expires_at * 1000 > Date.now() + 15_000 ? session.access_token : null;
 }
 
 function CreatureGarden() {
@@ -114,11 +136,14 @@ function AuthScreen() {
 }
 
 function SetupScreen() {
+  const missingSupabase = !isSupabaseConfigured;
+  const missingServer = !SERVER_URL;
   return (
     <main className="setup-page"><div className="setup-card">
       <div className="brand-lockup"><div className="brand-mark">M</div><span>murmur</span></div>
       <h1>Connect the safe chat backend</h1>
-      <p>Add the browser-safe Supabase URL and anon key to <code>client/.env</code>, then restart the Vite app.</p>
+      {missingSupabase && <p>Add the browser-safe Supabase URL and publishable key to <code>client/.env</code>, then restart the Vite app.</p>}
+      {missingServer && <p>Set <code>VITE_SERVER_URL</code> to the deployed chat API URL. Production builds do not connect to localhost.</p>}
       <p className="privacy-note">The server service-role key must stay only in <code>server/.env</code>.</p>
     </div></main>
   );
@@ -180,6 +205,7 @@ function ChatApp({ session }) {
   const fileInputRef = useRef(null);
   const typingTimeout = useRef(null);
   const pendingFilesRef = useRef([]);
+  const authNeedsSignIn = useRef(false);
   const user = session.user;
   const profile = useMemo(() => ({ id: user.id, displayName: displayNameFor(user) }), [user]);
 
@@ -210,18 +236,38 @@ function ChatApp({ session }) {
     };
 
     async function connect() {
-      // Refresh after an offline/paused backend so Socket.IO never receives a
-      // stale access token from browser storage.
-      const refreshed = await supabase.auth.refreshSession();
+      const token = await getConnectionToken();
       if (disposed) return;
-      if (refreshed.error || !refreshed.data.session?.access_token) {
+      if (!token) {
+        authNeedsSignIn.current = true;
         setConnection("Sign in again to reconnect");
         setNotice("Your secure session expired while the service was offline. Sign out, then sign in again.");
         return;
       }
 
+      let initialToken = token;
       liveSocket = io(SERVER_URL, {
-        auth: { token: refreshed.data.session.access_token },
+        auth: (callback) => {
+          if (initialToken) {
+            const nextToken = initialToken;
+            initialToken = null;
+            callback({ token: nextToken });
+            return;
+          }
+          void getConnectionToken().then((nextToken) => {
+            authNeedsSignIn.current = !nextToken;
+            if (!nextToken) {
+              setConnection("Sign in again to reconnect");
+              setNotice("Your secure session expired. Sign in again to create or join rooms.");
+            }
+            callback({ token: nextToken || "" });
+          }).catch(() => {
+            authNeedsSignIn.current = true;
+            setConnection("Sign in again to reconnect");
+            setNotice("Your secure session could not be refreshed. Sign in again to create or join rooms.");
+            callback({ token: "" });
+          });
+        },
         // Start with HTTP polling so mobile networks and serverless hosts can
         // connect reliably, then upgrade to WebSocket when it is available.
         transports: ["polling", "websocket"],
@@ -229,7 +275,14 @@ function ChatApp({ session }) {
         reconnectionAttempts: 5,
       });
       liveSocket.on("connect", () => { setConnection("Secure connection active"); liveSocket.emit("list_rooms"); });
-      liveSocket.on("connect_error", () => { setConnection("Secure connection unavailable"); setNotice("The chat connection could not start. It will retry automatically; check your connection if it continues."); });
+      liveSocket.on("connect_error", () => {
+        if (authNeedsSignIn.current) {
+          setConnection("Sign in again to reconnect");
+          return;
+        }
+        setConnection("Secure connection unavailable");
+        setNotice("The chat connection could not start. It will retry automatically; check your connection if it continues.");
+      });
       liveSocket.on("room_list", setRooms);
       liveSocket.on("room_joined", (nextRoom) => { setRoom(nextRoom); setRoomInviteCode(nextRoom.inviteCode || ""); setMessages([]); setNotice(""); setSidebarOpen(false); });
       liveSocket.on("room_members", setMembers);
@@ -237,13 +290,16 @@ function ChatApp({ session }) {
       liveSocket.on("receive_message", receiveMessage);
       liveSocket.on("user_typing", ({ displayName, isTyping }) => setTypingUser(isTyping ? displayName : ""));
       liveSocket.on("app_error", ({ message }) => setNotice(message));
-      liveSocket.on("disconnect", () => setConnection("Reconnecting securely…"));
+      liveSocket.on("disconnect", () => {
+        if (!authNeedsSignIn.current) setConnection("Reconnecting securely…");
+      });
       setSocket(liveSocket);
     }
 
     connect();
     return () => { disposed = true; liveSocket?.disconnect(); setSocket(null); };
-  }, [session.access_token]);
+    // Access-token rotation should reauthorize the socket, not restart its effect.
+  }, [user.id]);
 
   useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, typingUser]);
 
@@ -256,6 +312,16 @@ function ChatApp({ session }) {
         else resolve(response);
       });
     });
+  }
+
+  function retryConnection() {
+    setNotice("");
+    if (connection === "Sign in again to reconnect") {
+      void supabase.auth.signOut();
+      return;
+    }
+    setConnection("Connecting securely…");
+    if (socket) socket.connect();
   }
 
   async function createRoom(event) {
@@ -379,11 +445,11 @@ function ChatApp({ session }) {
         </section>
         <form className="compact-form" onSubmit={createRoom}>
           <label htmlFor="new-room">Create a private room</label>
-          <div><input id="new-room" maxLength="60" placeholder="e.g. study buddies" value={newRoomName} onChange={(event) => setNewRoomName(event.target.value)} /><button aria-label="Create room" disabled={busy} type="submit">+</button></div>
+          <div><input id="new-room" maxLength="60" placeholder="e.g. study buddies" value={newRoomName} onChange={(event) => setNewRoomName(event.target.value)} /><button aria-label="Create room" disabled={busy || !socket?.connected} type="submit">+</button></div>
         </form>
         <form className="compact-form" onSubmit={joinByInvite}>
           <label htmlFor="invite-code">Join with an invite code</label>
-          <div><input id="invite-code" maxLength="36" placeholder="Paste private code" value={inviteCode} onChange={(event) => setInviteCode(event.target.value)} /><button aria-label="Join room" disabled={busy} type="submit">→</button></div>
+          <div><input id="invite-code" maxLength="36" placeholder="Paste private code" value={inviteCode} onChange={(event) => setInviteCode(event.target.value)} /><button aria-label="Join room" disabled={busy || !socket?.connected} type="submit">→</button></div>
         </form>
         <div className="account-footer">
           <span className="message-avatar">{profile.displayName.slice(0, 1).toUpperCase()}</span>
@@ -418,7 +484,7 @@ function ChatApp({ session }) {
             </div>
             <p className="composer-help">JPG, PNG, WebP, MP4, or WebM · up to 25 MB each · {MAX_ATTACHMENTS} files per message</p>
           </form>
-        </> : <section className="room-welcome"><button aria-controls="mobile-room-menu" aria-expanded={sidebarOpen} className="mobile-rooms-button room-welcome-menu" onClick={() => setSidebarOpen(true)} type="button"><span aria-hidden="true">☰</span> Rooms</button><CreatureGarden /><p className="eyebrow">Your safe space starts here</p><h1>Create a room or join with a private invite.</h1><p>Rooms are not public. An authenticated member or a valid invite code is required before anyone can enter.</p></section>}
+        </> : <section className="room-welcome"><button aria-controls="mobile-room-menu" aria-expanded={sidebarOpen} className="mobile-rooms-button room-welcome-menu" onClick={() => setSidebarOpen(true)} type="button"><span aria-hidden="true">☰</span> Rooms</button><CreatureGarden /><p className="eyebrow">Your safe space starts here</p><h1>Create a room or join with a private invite.</h1><p>Rooms are not public. An authenticated member or a valid invite code is required before anyone can enter.</p>{notice && <p className="room-welcome-notice" role="status">{notice}</p>}{connection !== "Secure connection active" && <button className="room-welcome-action" onClick={retryConnection} type="button">{connection === "Sign in again to reconnect" ? "Sign in again" : "Retry connection"}</button>}</section>}
       </section>
     </main>
   );
@@ -433,7 +499,7 @@ export default function App() {
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => { setSession(nextSession); setLoading(false); });
     return () => listener.subscription.unsubscribe();
   }, []);
-  if (!isSupabaseConfigured) return <SetupScreen />;
+  if (!isSupabaseConfigured || !SERVER_URL) return <SetupScreen />;
   if (loading) return <main className="loading-screen">Loading your safe space…</main>;
   if (!session) return <AuthScreen />;
   return <ChatApp session={session} />;
