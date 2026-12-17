@@ -160,3 +160,25 @@ input:focus, textarea:focus { border-color: #7770e5; box-shadow: 0 0 0 4px rgba(
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }.pond-ripple, .pond-drop, .pond-pad, .pond-flower, .pond-firefly { animation: none !important; }.pond-ripple { opacity: .22; }.pond-drop { opacity: .7; } }
 
+/* Full-screen photographic pond lobby with interactive water. */
+.app-shell-lobby { position: relative; isolation: isolate; }
+.app-shell-lobby .room-sidebar { position: relative; z-index: 2; flex: 0 0 290px; background: rgba(25, 30, 51, .78); backdrop-filter: blur(18px); }
+.app-shell-lobby .room-welcome { position: fixed; z-index: 0; inset: 0; display: flex; width: 100vw; height: 100vh; height: 100dvh; min-height: 0; flex: none; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; padding: 44px 54px; color: #f3f4e7; background: #0d251e; text-align: center; }
+.app-shell-lobby .pond-scene { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; flex: none; overflow: hidden; margin: 0; border-radius: 0; background-color: #12382d; background-image: url("/images/pond-water.jpeg"); background-position: center 48%; background-size: cover; cursor: crosshair; pointer-events: auto; touch-action: none; }
+.pond-canvas { position: absolute; z-index: 0; inset: 0; display: block; width: 100%; height: 100%; }
+.pond-scene::after { position: absolute; z-index: 1; inset: 0; content: ""; background: linear-gradient(180deg, rgba(3, 14, 10, .36), rgba(3, 14, 10, .08) 34%, rgba(3, 14, 10, .14) 67%, rgba(3, 14, 10, .48)); pointer-events: none; }
+.pond-interaction-hint { position: absolute; z-index: 2; bottom: max(22px, env(safe-area-inset-bottom)); left: 50%; padding: 9px 14px; transform: translateX(-50%); border: 1px solid rgba(255, 255, 255, .3); border-radius: 999px; color: rgba(255, 255, 255, .92); background: rgba(6, 22, 17, .36); backdrop-filter: blur(8px); font-size: 11px; letter-spacing: .03em; white-space: nowrap; pointer-events: none; }
+.app-shell-lobby .room-welcome-copy { position: relative; z-index: 2; width: min(100%, 530px); padding: 28px 30px 26px; border: 1px solid rgba(244, 255, 239, .24); border-radius: 22px; background: rgba(4, 20, 16, .34); box-shadow: 0 22px 70px rgba(0, 0, 0, .18); backdrop-filter: blur(5px); text-shadow: 0 2px 18px rgba(0, 0, 0, .45); pointer-events: none; }
+.app-shell-lobby .room-welcome-action { pointer-events: auto; }
+.app-shell-lobby .room-welcome .eyebrow { color: #d5edcf; }
+.app-shell-lobby .room-welcome h1 { color: #fffdf1; }
+.app-shell-lobby .room-welcome-copy > p:not(.eyebrow) { color: rgba(250, 252, 240, .88); }
+@media (min-width: 861px) { .app-shell-lobby .room-welcome { padding-left: 338px; } }
+@media (max-width: 860px) { .app-shell-lobby .room-sidebar { position: fixed; z-index: 20; top: 0; bottom: 0; left: 0; flex-basis: min(88vw, 340px); background: rgba(15, 24, 35, .9); } }
+@media (max-width: 600px) {
+  .app-shell-lobby .room-welcome { padding: 76px 18px 60px; }
+  .app-shell-lobby .room-welcome-copy { width: min(100%, 500px); padding: 24px 20px 22px; }
+  .app-shell-lobby .room-welcome-menu { z-index: 3; }
+  .pond-interaction-hint { bottom: max(14px, env(safe-area-inset-bottom)); font-size: 10px; }
+}
+

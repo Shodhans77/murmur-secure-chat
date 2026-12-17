@@ -58,78 +58,245 @@ function CreatureGarden() {
 }
 
 function PondRipple() {
+  const pondRef = useRef(null);
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    const pond = pondRef.current;
+    const canvas = canvasRef.current;
+    if (!pond || !canvas) return undefined;
+
+    const gl = canvas.getContext("webgl", { alpha: true, antialias: false, powerPreference: "low-power" });
+    if (!gl) return undefined;
+
+    const vertexSource = `
+      attribute vec2 a_position;
+      attribute vec2 a_uv;
+      varying vec2 v_uv;
+      void main() {
+        v_uv = a_uv;
+        gl_Position = vec4(a_position, 0.0, 1.0);
+      }
+    `;
+    const fragmentSource = `
+      precision highp float;
+      uniform sampler2D u_image;
+      uniform vec2 u_image_scale;
+      uniform float u_aspect;
+      uniform float u_time;
+      uniform float u_duration;
+      uniform vec4 u_ripples[10];
+      varying vec2 v_uv;
+
+      void main() {
+        vec2 image_uv = (v_uv - 0.5) * u_image_scale + 0.5;
+        vec3 original = texture2D(u_image, clamp(image_uv, 0.0, 1.0)).rgb;
+        float green_water = smoothstep(0.008, 0.12, original.g - max(original.r, original.b));
+        vec2 distortion = vec2(0.0);
+        float shimmer = 0.0;
+
+        for (int i = 0; i < 10; i++) {
+          vec4 ripple = u_ripples[i];
+          float age = u_time - ripple.z;
+          if (age >= 0.0 && age < u_duration) {
+            vec2 delta = (v_uv - ripple.xy) * vec2(u_aspect, 1.0);
+            float distance_from_touch = length(delta);
+            float radius = age * 0.28;
+            float fade = exp(-age * (u_duration < 1.0 ? 3.8 : 1.65)) * ripple.w;
+            float crest = exp(-pow((distance_from_touch - radius) / 0.006, 2.0));
+            float trailing_ring = exp(-pow((distance_from_touch - radius + 0.012) / 0.009, 2.0));
+            float phase = (distance_from_touch - radius) * 205.0;
+            float wave = cos(phase) * exp(-abs(distance_from_touch - radius) * 10.0);
+            vec2 radial = vec2(delta.x / u_aspect, delta.y) / max(distance_from_touch, 0.001);
+            distortion += radial * wave * 0.0045 * fade;
+            shimmer += (crest * 0.3 - trailing_ring * 0.13 + abs(wave) * 0.035) * fade;
+          }
+        }
+
+        vec3 refracted = texture2D(u_image, clamp(image_uv + distortion * green_water, 0.0, 1.0)).rgb;
+        refracted += vec3(0.58, 0.69, 0.5) * shimmer * green_water;
+        gl_FragColor = vec4(refracted, 1.0);
+      }
+    `;
+
+    function compileShader(type, source) {
+      const shader = gl.createShader(type);
+      if (!shader) return null;
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        console.error("Pond shader could not compile:", gl.getShaderInfoLog(shader));
+        gl.deleteShader(shader);
+        return null;
+      }
+      return shader;
+    }
+
+    const vertexShader = compileShader(gl.VERTEX_SHADER, vertexSource);
+    const fragmentShader = compileShader(gl.FRAGMENT_SHADER, fragmentSource);
+    if (!vertexShader || !fragmentShader) return undefined;
+    const program = gl.createProgram();
+    if (!program) return undefined;
+    gl.attachShader(program, vertexShader);
+    gl.attachShader(program, fragmentShader);
+    gl.linkProgram(program);
+    gl.deleteShader(vertexShader);
+    gl.deleteShader(fragmentShader);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      console.error("Pond shader could not link:", gl.getProgramInfoLog(program));
+      gl.deleteProgram(program);
+      return undefined;
+    }
+
+    const attributes = {
+      position: gl.getAttribLocation(program, "a_position"),
+      uv: gl.getAttribLocation(program, "a_uv"),
+    };
+    const uniforms = {
+      image: gl.getUniformLocation(program, "u_image"),
+      imageScale: gl.getUniformLocation(program, "u_image_scale"),
+      aspect: gl.getUniformLocation(program, "u_aspect"),
+      time: gl.getUniformLocation(program, "u_time"),
+      duration: gl.getUniformLocation(program, "u_duration"),
+      ripples: gl.getUniformLocation(program, "u_ripples[0]"),
+    };
+    const vertices = new Float32Array([
+      -1, -1, 0, 0,  1, -1, 1, 0,  -1, 1, 0, 1,
+      -1, 1, 0, 1,   1, -1, 1, 0,   1, 1, 1, 1,
+    ]);
+    const vertexBuffer = gl.createBuffer();
+    const texture = gl.createTexture();
+    if (!vertexBuffer || !texture) return undefined;
+    gl.useProgram(program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vertexBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(attributes.position);
+    gl.vertexAttribPointer(attributes.position, 2, gl.FLOAT, false, 16, 0);
+    gl.enableVertexAttribArray(attributes.uv);
+    gl.vertexAttribPointer(attributes.uv, 2, gl.FLOAT, false, 16, 8);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.uniform1i(uniforms.image, 0);
+
+    const photo = new Image();
+    photo.decoding = "async";
+    const ripples = [];
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const rippleDuration = reducedMotion ? 0.78 : 1.6;
+    let imageReady = false;
+    let animationFrame = 0;
+    let lastMoveAt = 0;
+    let lastMove = null;
+    let disposed = false;
+
+    function resizeCanvas() {
+      const rect = pond.getBoundingClientRect();
+      const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.25);
+      const width = Math.max(1, Math.round(rect.width * pixelRatio));
+      const height = Math.max(1, Math.round(rect.height * pixelRatio));
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+        gl.viewport(0, 0, width, height);
+      }
+      if (imageReady) requestFrame();
+    }
+
+    function drawFrame() {
+      animationFrame = 0;
+      if (disposed || !imageReady) return;
+      const now = performance.now() / 1000;
+      const rippleUniforms = new Float32Array(40);
+      ripples.forEach((ripple, index) => {
+        const offset = index * 4;
+        rippleUniforms[offset] = ripple.x;
+        rippleUniforms[offset + 1] = ripple.y;
+        rippleUniforms[offset + 2] = ripple.startedAt;
+        rippleUniforms[offset + 3] = ripple.strength;
+      });
+      gl.uniform1f(uniforms.time, now);
+      gl.uniform1f(uniforms.duration, rippleDuration);
+      gl.uniform1f(uniforms.aspect, canvas.width / canvas.height);
+      const imageAspect = photo.width / photo.height;
+      const canvasAspect = canvas.width / canvas.height;
+      gl.uniform2f(uniforms.imageScale,
+        imageAspect > canvasAspect ? canvasAspect / imageAspect : 1,
+        imageAspect > canvasAspect ? 1 : imageAspect / canvasAspect);
+      gl.uniform4fv(uniforms.ripples, rippleUniforms);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      while (ripples.length && now - ripples[0].startedAt >= rippleDuration) ripples.shift();
+      if (ripples.length) animationFrame = requestAnimationFrame(drawFrame);
+    }
+
+    function requestFrame() {
+      if (!animationFrame && !disposed) animationFrame = requestAnimationFrame(drawFrame);
+    }
+
+    function addRipple(event, strength) {
+      const rect = pond.getBoundingClientRect();
+      const x = (event.clientX - rect.left) / rect.width;
+      const y = 1 - (event.clientY - rect.top) / rect.height;
+      if (x < 0 || x > 1 || y < 0 || y > 1) return;
+      ripples.push({ x, y, startedAt: performance.now() / 1000, strength });
+      while (ripples.length > 10) ripples.shift();
+      requestFrame();
+    }
+
+    function onPointerMove(event) {
+      if (reducedMotion || (event.pointerType === "touch" && !event.buttons)) return;
+      const now = performance.now();
+      const rect = pond.getBoundingClientRect();
+      const point = { x: (event.clientX - rect.left) / rect.width, y: (event.clientY - rect.top) / rect.height };
+      if (point.x < 0 || point.x > 1 || point.y < 0 || point.y > 1) return;
+      if (now - lastMoveAt < 105 || (lastMove && Math.hypot(point.x - lastMove.x, point.y - lastMove.y) < 0.018)) return;
+      lastMoveAt = now;
+      lastMove = point;
+      addRipple(event, event.pointerType === "touch" ? 1.0 : 0.72);
+    }
+
+    function onPointerDown(event) {
+      lastMove = null;
+      addRipple(event, 1.18);
+    }
+
+    const resizeObserver = new ResizeObserver(resizeCanvas);
+    resizeObserver.observe(pond);
+    window.addEventListener("resize", resizeCanvas, { passive: true });
+    pond.addEventListener("pointermove", onPointerMove, { passive: true });
+    pond.addEventListener("pointerdown", onPointerDown, { passive: true });
+    resizeCanvas();
+    photo.onload = () => {
+      if (disposed) return;
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1);
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, photo);
+      imageReady = true;
+      resizeCanvas();
+    };
+    photo.src = "/images/pond-water.jpeg";
+
+    return () => {
+      disposed = true;
+      resizeObserver.disconnect();
+      window.removeEventListener("resize", resizeCanvas);
+      pond.removeEventListener("pointermove", onPointerMove);
+      pond.removeEventListener("pointerdown", onPointerDown);
+      photo.onload = null;
+      if (animationFrame) cancelAnimationFrame(animationFrame);
+      gl.deleteTexture(texture);
+      gl.deleteBuffer(vertexBuffer);
+      gl.deleteProgram(program);
+    };
+  }, []);
+
   return (
-    <div className="pond-scene" aria-hidden="true">
-      <svg className="pond-art" viewBox="0 0 680 360" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <linearGradient id="pond-bank" x1="340" y1="100" x2="340" y2="300" gradientUnits="userSpaceOnUse">
-            <stop stopColor="#F5F5FF" />
-            <stop offset="1" stopColor="#DDE7F3" />
-          </linearGradient>
-          <linearGradient id="pond-water" x1="338" y1="150" x2="338" y2="295" gradientUnits="userSpaceOnUse">
-            <stop stopColor="#92DDCF" />
-            <stop offset=".5" stopColor="#8DC9D6" />
-            <stop offset="1" stopColor="#9B9AE0" />
-          </linearGradient>
-          <radialGradient id="pond-light" cx="0" cy="0" r="1" gradientTransform="matrix(252 80 -108 340 350 191)" gradientUnits="userSpaceOnUse">
-            <stop stopColor="#E9FFF4" stopOpacity=".95" />
-            <stop offset="1" stopColor="#DBE1FF" stopOpacity="0" />
-          </radialGradient>
-          <linearGradient id="pond-lily" x1="0" y1="-22" x2="49" y2="22" gradientUnits="userSpaceOnUse">
-            <stop stopColor="#A8DFC4" />
-            <stop offset="1" stopColor="#76BFAE" />
-          </linearGradient>
-          <filter id="pond-shadow" x="15" y="74" width="650" height="278" colorInterpolationFilters="sRGB" filterUnits="userSpaceOnUse">
-            <feGaussianBlur stdDeviation="12" />
-          </filter>
-          <filter id="pond-firefly-glow" x="-200%" y="-200%" width="500%" height="500%" colorInterpolationFilters="sRGB" filterUnits="objectBoundingBox">
-            <feGaussianBlur stdDeviation="4" result="blur" />
-            <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
-          </filter>
-        </defs>
-
-        <ellipse cx="340" cy="280" rx="269" ry="52" fill="#6679AA" fillOpacity=".12" filter="url(#pond-shadow)" />
-        <ellipse cx="340" cy="211" rx="270" ry="126" fill="url(#pond-light)" />
-        <path d="M57 208C65 157 149 117 243 111C334 88 455 104 543 135C612 159 649 196 628 233C606 274 519 299 423 305C313 316 179 299 104 270C69 256 51 234 57 208Z" fill="url(#pond-bank)" />
-        <path d="M79 208C89 168 160 137 247 132C340 111 450 125 525 151C582 171 616 197 600 227C581 261 504 279 419 286C322 295 198 281 128 257C94 246 73 228 79 208Z" fill="url(#pond-water)" stroke="#FFFFFF" strokeOpacity=".8" strokeWidth="2" />
-        <path d="M105 197C163 161 238 149 306 149" stroke="#F5FFF9" strokeOpacity=".34" strokeWidth="3" strokeLinecap="round" />
-        <path d="M442 155C491 160 533 175 559 194" stroke="#F5FFF9" strokeOpacity=".28" strokeWidth="3" strokeLinecap="round" />
-
-        <g className="pond-ripple pond-ripple-one">
-          <ellipse cx="353" cy="197" rx="24" ry="9" stroke="#F7FFFE" strokeOpacity=".76" strokeWidth="2" />
-          <ellipse cx="353" cy="197" rx="42" ry="16" stroke="#F7FFFE" strokeOpacity=".52" strokeWidth="1.5" />
-        </g>
-        <g className="pond-ripple pond-ripple-two">
-          <ellipse cx="353" cy="197" rx="24" ry="9" stroke="#F7FFFE" strokeOpacity=".76" strokeWidth="2" />
-          <ellipse cx="353" cy="197" rx="42" ry="16" stroke="#F7FFFE" strokeOpacity=".52" strokeWidth="1.5" />
-        </g>
-        <g className="pond-ripple pond-ripple-three">
-          <ellipse cx="353" cy="197" rx="24" ry="9" stroke="#F7FFFE" strokeOpacity=".76" strokeWidth="2" />
-          <ellipse cx="353" cy="197" rx="42" ry="16" stroke="#F7FFFE" strokeOpacity=".52" strokeWidth="1.5" />
-        </g>
-        <circle className="pond-drop" cx="353" cy="197" r="3.5" fill="#FFFFFF" />
-
-        <g className="pond-pad pond-pad-one" transform="translate(164 222) rotate(-8)">
-          <path d="M0 0C1-15 14-27 31-26C48-25 59-12 57 3C55 18 41 27 24 25C10 23 0 13 0 0Z" fill="url(#pond-lily)" />
-          <path d="M1 0L23-2L47-19" stroke="#E8FFF1" strokeOpacity=".62" strokeWidth="1.5" strokeLinecap="round" />
-        </g>
-        <g className="pond-pad pond-pad-two" transform="translate(478 237) rotate(12)">
-          <path d="M0 0C2-13 14-22 29-20C44-18 53-7 51 6C49 19 37 26 23 23C10 21-1 12 0 0Z" fill="url(#pond-lily)" />
-          <path d="M1 0L20-2L42-15" stroke="#E8FFF1" strokeOpacity=".58" strokeWidth="1.5" strokeLinecap="round" />
-        </g>
-        <g className="pond-flower" transform="translate(187 190)">
-          <ellipse cy="-7" rx="4" ry="8" fill="#FFF8E8" />
-          <ellipse cy="7" rx="4" ry="8" fill="#FFF8E8" />
-          <ellipse cx="-7" rx="8" ry="4" fill="#FFF8E8" />
-          <ellipse cx="7" rx="8" ry="4" fill="#FFF8E8" />
-          <circle r="3" fill="#F5C879" />
-        </g>
-        <circle className="pond-firefly pond-firefly-one" cx="250" cy="131" r="3" fill="#FFF0B1" filter="url(#pond-firefly-glow)" />
-        <circle className="pond-firefly pond-firefly-two" cx="510" cy="139" r="2.5" fill="#FFF0B1" filter="url(#pond-firefly-glow)" />
-        <circle className="pond-firefly pond-firefly-three" cx="119" cy="222" r="2.5" fill="#FFF0B1" filter="url(#pond-firefly-glow)" />
-        <path d="M236 270C278 280 323 283 359 279" stroke="#FFFFFF" strokeOpacity=".35" strokeWidth="2" strokeLinecap="round" />
-        <path d="M397 269C430 266 459 259 478 250" stroke="#FFFFFF" strokeOpacity=".3" strokeWidth="2" strokeLinecap="round" />
-      </svg>
+    <div className="pond-scene" ref={pondRef} aria-hidden="true">
+      <canvas className="pond-canvas" ref={canvasRef} />
+      <span className="pond-interaction-hint">Move or touch the water</span>
     </div>
   );
 }
@@ -556,7 +723,7 @@ function ChatApp({ session }) {
   }
 
   return (
-    <main className="app-shell">
+    <main className={"app-shell " + (room ? "" : "app-shell-lobby")}>
       <aside className={"room-sidebar " + (sidebarOpen ? "mobile-open" : "")} id="mobile-room-menu">
         <div className="sidebar-brand"><div className="brand-mark">M</div><span>murmur</span></div>
         <div className="connection-state"><span className={"connection-dot " + (connection === "Secure connection active" ? "active" : "")} />{connection}</div>
