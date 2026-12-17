@@ -209,6 +209,24 @@ function ChatApp({ session }) {
   const user = session.user;
   const profile = useMemo(() => ({ id: user.id, displayName: displayNameFor(user) }), [user]);
 
+  function clearPendingFiles() {
+    pendingFilesRef.current.forEach((file) => URL.revokeObjectURL(file.localUrl));
+    pendingFilesRef.current = [];
+    setPendingFiles([]);
+  }
+
+  function clearRoomView(nextNotice = "") {
+    clearPendingFiles();
+    setRoom(null);
+    setRoomInviteCode("");
+    setMembers([]);
+    setMessages([]);
+    setInput("");
+    setTypingUser("");
+    setSidebarOpen(false);
+    setNotice(nextNotice);
+  }
+
   useEffect(() => { pendingFilesRef.current = pendingFiles; }, [pendingFiles]);
   useEffect(() => () => {
     pendingFilesRef.current.forEach((file) => URL.revokeObjectURL(file.localUrl));
@@ -284,7 +302,9 @@ function ChatApp({ session }) {
         setNotice("The chat connection could not start. It will retry automatically; check your connection if it continues.");
       });
       liveSocket.on("room_list", setRooms);
-      liveSocket.on("room_joined", (nextRoom) => { setRoom(nextRoom); setRoomInviteCode(nextRoom.inviteCode || ""); setMessages([]); setNotice(""); setSidebarOpen(false); });
+      liveSocket.on("room_joined", (nextRoom) => { clearPendingFiles(); setRoom(nextRoom); setRoomInviteCode(nextRoom.inviteCode || ""); setMessages([]); setMembers([]); setInput(""); setTypingUser(""); setNotice(""); setSidebarOpen(false); });
+      liveSocket.on("room_left", ({ name }) => clearRoomView("You left #" + name + "."));
+      liveSocket.on("room_deleted", ({ name }) => clearRoomView("#" + name + " was deleted."));
       liveSocket.on("room_members", setMembers);
       liveSocket.on("message_history", receiveHistory);
       liveSocket.on("receive_message", receiveMessage);
@@ -339,6 +359,32 @@ function ChatApp({ session }) {
     setBusy(true);
     try { await emitWithAck("join_by_invite", { inviteCode: inviteCode.trim() }); setInviteCode(""); }
     catch (actionError) { setNotice(actionError.message); }
+    finally { setBusy(false); }
+  }
+
+  async function goToLobby() {
+    setBusy(true);
+    try {
+      await emitWithAck("go_to_lobby");
+      clearRoomView();
+    } catch (actionError) { setNotice(actionError.message); }
+    finally { setBusy(false); }
+  }
+
+  async function manageRoom(savedRoom) {
+    const isOwner = savedRoom.role === "owner";
+    const action = isOwner ? "delete_room" : "leave_room";
+    const prompt = isOwner
+      ? `Delete #${savedRoom.name}? This permanently removes the room, all its messages, and shared media for everyone.`
+      : `Leave #${savedRoom.name}? You will need a new invite to join again.`;
+    if (!window.confirm(prompt)) return;
+    setBusy(true);
+    try {
+      await emitWithAck(action, { roomId: savedRoom.id });
+      if (room?.id === savedRoom.id) {
+        clearRoomView(isOwner ? `#${savedRoom.name} was deleted.` : `You left #${savedRoom.name}.`);
+      }
+    } catch (actionError) { setNotice(actionError.message); }
     finally { setBusy(false); }
   }
 
@@ -440,7 +486,10 @@ function ChatApp({ session }) {
         <section className="room-section" aria-labelledby="your-rooms">
           <div className="section-heading"><h2 id="your-rooms">Your rooms</h2></div>
           <div className="room-list">
-            {rooms.length ? rooms.map((savedRoom) => <button className={"room-link " + (room?.id === savedRoom.id ? "selected" : "")} key={savedRoom.id} onClick={() => { setSidebarOpen(false); socket?.emit("join_room", { roomId: savedRoom.id }); }} type="button"><span>#</span>{savedRoom.name}</button>) : <p className="empty-rooms">No rooms yet. Create one below.</p>}
+            {rooms.length ? rooms.map((savedRoom) => <div className={"room-row " + (room?.id === savedRoom.id ? "selected" : "")} key={savedRoom.id}>
+              <button aria-current={room?.id === savedRoom.id ? "page" : undefined} className="room-link" onClick={() => { setSidebarOpen(false); socket?.emit("join_room", { roomId: savedRoom.id }); }} type="button"><span>#</span><span className="room-link-name">{savedRoom.name}</span></button>
+              <button aria-label={(savedRoom.role === "owner" ? "Delete " : "Leave ") + savedRoom.name} className={"room-action-button " + (savedRoom.role === "owner" ? "delete-room-button" : "leave-room-button")} disabled={busy} onClick={() => manageRoom(savedRoom)} type="button">{savedRoom.role === "owner" ? "Delete" : "Leave"}</button>
+            </div>) : <p className="empty-rooms">No rooms yet. Create one below.</p>}
           </div>
         </section>
         <form className="compact-form" onSubmit={createRoom}>
@@ -463,6 +512,7 @@ function ChatApp({ session }) {
           <header className="chat-header">
             <div className="chat-header-leading">
               <button aria-controls="mobile-room-menu" aria-expanded={sidebarOpen} className="mobile-rooms-button" onClick={() => setSidebarOpen(true)} type="button"><span aria-hidden="true">☰</span> Rooms</button>
+              <button className="lobby-button" disabled={busy} onClick={goToLobby} type="button"><span aria-hidden="true">←</span> Lobby</button>
               <div><p className="eyebrow">Private room</p><h1># {room.name}</h1><p>{members.length} trusted {members.length === 1 ? "member" : "members"} in this room</p></div>
             </div>
             {roomInviteCode && <button className="share-button" onClick={copyInvite} type="button">Copy private invite</button>}

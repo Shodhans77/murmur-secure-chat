@@ -87,7 +87,7 @@ function parse(schema, value) {
 
 function roomFromRelation(row) {
   const room = Array.isArray(row.rooms) ? row.rooms[0] : row.rooms;
-  return room ? { id: room.id, name: room.name, createdAt: room.created_at } : null;
+  return room ? { id: room.id, name: room.name, createdAt: room.created_at, role: row.role } : null;
 }
 
 async function getRoomMembership(userId, roomId) {
@@ -101,7 +101,7 @@ async function getRoomMembership(userId, roomId) {
   if (!membership.data) return null;
   const room = await supabaseAdmin
     .from("rooms")
-    .select("id, name, created_at")
+    .select("id, name, created_at, created_by")
     .eq("id", roomId)
     .maybeSingle();
   if (room.error) throw room.error;
@@ -225,6 +225,7 @@ async function enterRoom(socket, room, inviteCode = "") {
     id: room.id,
     name: room.name,
     createdAt: room.created_at,
+    role: room.role,
     inviteCode,
   });
   socket.emit("message_history", await getHistory(socket.data.user.id, room.id));
@@ -322,7 +323,7 @@ io.on("connection", (socket) => {
       .single();
     if (result.error) throw result.error;
     socket.data.previousRoomId = socket.data.roomId;
-    await enterRoom(socket, result.data, result.data.invite_code);
+    await enterRoom(socket, { ...result.data, role: "owner" }, result.data.invite_code);
     await listRooms(socket);
     return { room: { id: result.data.id, name: result.data.name } };
   });
@@ -343,7 +344,8 @@ io.on("connection", (socket) => {
       .upsert({ room_id: result.data.id, user_id: socket.data.user.id, role: "member" }, { onConflict: "room_id,user_id", ignoreDuplicates: true });
     if (membership.error) throw membership.error;
     socket.data.previousRoomId = socket.data.roomId;
-    await enterRoom(socket, result.data);
+    const joinedRoom = await requireMembership(socket, result.data.id);
+    await enterRoom(socket, joinedRoom);
     await listRooms(socket);
     return { room: { id: result.data.id, name: result.data.name } };
   });
@@ -354,6 +356,106 @@ io.on("connection", (socket) => {
     socket.data.previousRoomId = socket.data.roomId;
     await enterRoom(socket, room);
     return { room: { id: room.id, name: room.name } };
+  });
+
+  guarded(socket, "go_to_lobby", async () => {
+    const roomId = socket.data.roomId;
+    if (!roomId) return {};
+    await socket.leave(roomId);
+    socket.data.roomId = null;
+    socket.data.previousRoomId = null;
+    await emitRoomMembers(roomId);
+    return {};
+  });
+
+  guarded(socket, "leave_room", async (payload) => {
+    ensureRate(socket, "leave_room", 8, 60 * 60 * 1000);
+    const data = parse(roomIdSchema, payload);
+    const membership = await requireMembership(socket, data.roomId);
+    if (membership.role === "owner") {
+      throw new PublicError("Room owners cannot leave. Delete the room if it is no longer needed.");
+    }
+    const removed = await supabaseAdmin
+      .from("room_members")
+      .delete()
+      .eq("room_id", data.roomId)
+      .eq("user_id", socket.data.user.id)
+      .select("room_id")
+      .maybeSingle();
+    if (removed.error) throw removed.error;
+    if (!removed.data) throw new PublicError("You are no longer a member of that room.");
+
+    const connected = await io.fetchSockets();
+    const userSockets = connected.filter((roomSocket) => roomSocket.data.user?.id === socket.data.user.id);
+    userSockets.forEach((roomSocket) => {
+      if (roomSocket.data.roomId === data.roomId) {
+        roomSocket.leave(data.roomId);
+        roomSocket.data.roomId = null;
+        roomSocket.data.previousRoomId = null;
+        roomSocket.emit("room_left", { roomId: data.roomId, name: membership.name });
+      }
+    });
+    await emitRoomMembers(data.roomId);
+    await Promise.all(userSockets.map((roomSocket) => listRooms(roomSocket)));
+    return { room: { id: data.roomId, name: membership.name } };
+  });
+
+  guarded(socket, "delete_room", async (payload) => {
+    ensureRate(socket, "delete_room", 5, 60 * 60 * 1000);
+    const data = parse(roomIdSchema, payload);
+    const room = await requireMembership(socket, data.roomId);
+    if (room.role !== "owner" || room.created_by !== socket.data.user.id) {
+      throw new PublicError("Only the room owner can delete this room.");
+    }
+
+    const memberResult = await supabaseAdmin
+      .from("room_members")
+      .select("user_id")
+      .eq("room_id", data.roomId);
+    if (memberResult.error) throw memberResult.error;
+    const affectedUsers = new Set(memberResult.data.map((member) => member.user_id));
+
+    const storagePaths = [];
+    for (let offset = 0; ; offset += 500) {
+      const attachments = await supabaseAdmin
+        .from("message_attachments")
+        .select("storage_path, messages!inner(room_id)")
+        .eq("messages.room_id", data.roomId)
+        .range(offset, offset + 499);
+      if (attachments.error) throw attachments.error;
+      storagePaths.push(...attachments.data.map((attachment) => attachment.storage_path));
+      if (attachments.data.length < 500) break;
+    }
+
+    const deleted = await supabaseAdmin
+      .from("rooms")
+      .delete()
+      .eq("id", data.roomId)
+      .eq("created_by", socket.data.user.id)
+      .select("id")
+      .maybeSingle();
+    if (deleted.error) throw deleted.error;
+    if (!deleted.data) throw new PublicError("Only the room owner can delete this room.");
+
+    const roomSockets = await io.in(data.roomId).fetchSockets();
+    roomSockets.forEach((roomSocket) => {
+      if (roomSocket.data.user?.id) affectedUsers.add(roomSocket.data.user.id);
+    });
+    roomSockets.forEach((roomSocket) => {
+      roomSocket.emit("room_deleted", { roomId: data.roomId, name: room.name });
+      roomSocket.leave(data.roomId);
+      roomSocket.data.roomId = null;
+      roomSocket.data.previousRoomId = null;
+    });
+    for (let offset = 0; offset < storagePaths.length; offset += 100) {
+      const cleanup = await supabaseAdmin.storage.from("chat-media").remove(storagePaths.slice(offset, offset + 100));
+      if (cleanup.error) console.error("Deleted room media cleanup failed:", cleanup.error.message);
+    }
+
+    const connected = await io.fetchSockets();
+    const affectedSockets = connected.filter((roomSocket) => affectedUsers.has(roomSocket.data.user?.id));
+    await Promise.all(affectedSockets.map((roomSocket) => listRooms(roomSocket)));
+    return { room: { id: data.roomId, name: room.name } };
   });
 
   guarded(socket, "send_message", async (payload) => {
@@ -441,6 +543,8 @@ io.on("connection", (socket) => {
     requestBuckets.delete(socket.id + ":join_by_invite");
     requestBuckets.delete(socket.id + ":send_message");
     requestBuckets.delete(socket.id + ":typing");
+    requestBuckets.delete(socket.id + ":leave_room");
+    requestBuckets.delete(socket.id + ":delete_room");
     if (socket.data.roomId) {
       try { await emitRoomMembers(socket.data.roomId); } catch { /* best effort */ }
     }
