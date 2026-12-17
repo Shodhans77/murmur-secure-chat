@@ -57,6 +57,83 @@ function CreatureGarden() {
   );
 }
 
+function PondRipple() {
+  return (
+    <div className="pond-scene" aria-hidden="true">
+      <svg className="pond-art" viewBox="0 0 680 360" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="pond-bank" x1="340" y1="100" x2="340" y2="300" gradientUnits="userSpaceOnUse">
+            <stop stopColor="#F5F5FF" />
+            <stop offset="1" stopColor="#DDE7F3" />
+          </linearGradient>
+          <linearGradient id="pond-water" x1="338" y1="150" x2="338" y2="295" gradientUnits="userSpaceOnUse">
+            <stop stopColor="#92DDCF" />
+            <stop offset=".5" stopColor="#8DC9D6" />
+            <stop offset="1" stopColor="#9B9AE0" />
+          </linearGradient>
+          <radialGradient id="pond-light" cx="0" cy="0" r="1" gradientTransform="matrix(252 80 -108 340 350 191)" gradientUnits="userSpaceOnUse">
+            <stop stopColor="#E9FFF4" stopOpacity=".95" />
+            <stop offset="1" stopColor="#DBE1FF" stopOpacity="0" />
+          </radialGradient>
+          <linearGradient id="pond-lily" x1="0" y1="-22" x2="49" y2="22" gradientUnits="userSpaceOnUse">
+            <stop stopColor="#A8DFC4" />
+            <stop offset="1" stopColor="#76BFAE" />
+          </linearGradient>
+          <filter id="pond-shadow" x="15" y="74" width="650" height="278" colorInterpolationFilters="sRGB" filterUnits="userSpaceOnUse">
+            <feGaussianBlur stdDeviation="12" />
+          </filter>
+          <filter id="pond-firefly-glow" x="-200%" y="-200%" width="500%" height="500%" colorInterpolationFilters="sRGB" filterUnits="objectBoundingBox">
+            <feGaussianBlur stdDeviation="4" result="blur" />
+            <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+          </filter>
+        </defs>
+
+        <ellipse cx="340" cy="280" rx="269" ry="52" fill="#6679AA" fillOpacity=".12" filter="url(#pond-shadow)" />
+        <ellipse cx="340" cy="211" rx="270" ry="126" fill="url(#pond-light)" />
+        <path d="M57 208C65 157 149 117 243 111C334 88 455 104 543 135C612 159 649 196 628 233C606 274 519 299 423 305C313 316 179 299 104 270C69 256 51 234 57 208Z" fill="url(#pond-bank)" />
+        <path d="M79 208C89 168 160 137 247 132C340 111 450 125 525 151C582 171 616 197 600 227C581 261 504 279 419 286C322 295 198 281 128 257C94 246 73 228 79 208Z" fill="url(#pond-water)" stroke="#FFFFFF" strokeOpacity=".8" strokeWidth="2" />
+        <path d="M105 197C163 161 238 149 306 149" stroke="#F5FFF9" strokeOpacity=".34" strokeWidth="3" strokeLinecap="round" />
+        <path d="M442 155C491 160 533 175 559 194" stroke="#F5FFF9" strokeOpacity=".28" strokeWidth="3" strokeLinecap="round" />
+
+        <g className="pond-ripple pond-ripple-one">
+          <ellipse cx="353" cy="197" rx="24" ry="9" stroke="#F7FFFE" strokeOpacity=".76" strokeWidth="2" />
+          <ellipse cx="353" cy="197" rx="42" ry="16" stroke="#F7FFFE" strokeOpacity=".52" strokeWidth="1.5" />
+        </g>
+        <g className="pond-ripple pond-ripple-two">
+          <ellipse cx="353" cy="197" rx="24" ry="9" stroke="#F7FFFE" strokeOpacity=".76" strokeWidth="2" />
+          <ellipse cx="353" cy="197" rx="42" ry="16" stroke="#F7FFFE" strokeOpacity=".52" strokeWidth="1.5" />
+        </g>
+        <g className="pond-ripple pond-ripple-three">
+          <ellipse cx="353" cy="197" rx="24" ry="9" stroke="#F7FFFE" strokeOpacity=".76" strokeWidth="2" />
+          <ellipse cx="353" cy="197" rx="42" ry="16" stroke="#F7FFFE" strokeOpacity=".52" strokeWidth="1.5" />
+        </g>
+        <circle className="pond-drop" cx="353" cy="197" r="3.5" fill="#FFFFFF" />
+
+        <g className="pond-pad pond-pad-one" transform="translate(164 222) rotate(-8)">
+          <path d="M0 0C1-15 14-27 31-26C48-25 59-12 57 3C55 18 41 27 24 25C10 23 0 13 0 0Z" fill="url(#pond-lily)" />
+          <path d="M1 0L23-2L47-19" stroke="#E8FFF1" strokeOpacity=".62" strokeWidth="1.5" strokeLinecap="round" />
+        </g>
+        <g className="pond-pad pond-pad-two" transform="translate(478 237) rotate(12)">
+          <path d="M0 0C2-13 14-22 29-20C44-18 53-7 51 6C49 19 37 26 23 23C10 21-1 12 0 0Z" fill="url(#pond-lily)" />
+          <path d="M1 0L20-2L42-15" stroke="#E8FFF1" strokeOpacity=".58" strokeWidth="1.5" strokeLinecap="round" />
+        </g>
+        <g className="pond-flower" transform="translate(187 190)">
+          <ellipse cy="-7" rx="4" ry="8" fill="#FFF8E8" />
+          <ellipse cy="7" rx="4" ry="8" fill="#FFF8E8" />
+          <ellipse cx="-7" rx="8" ry="4" fill="#FFF8E8" />
+          <ellipse cx="7" rx="8" ry="4" fill="#FFF8E8" />
+          <circle r="3" fill="#F5C879" />
+        </g>
+        <circle className="pond-firefly pond-firefly-one" cx="250" cy="131" r="3" fill="#FFF0B1" filter="url(#pond-firefly-glow)" />
+        <circle className="pond-firefly pond-firefly-two" cx="510" cy="139" r="2.5" fill="#FFF0B1" filter="url(#pond-firefly-glow)" />
+        <circle className="pond-firefly pond-firefly-three" cx="119" cy="222" r="2.5" fill="#FFF0B1" filter="url(#pond-firefly-glow)" />
+        <path d="M236 270C278 280 323 283 359 279" stroke="#FFFFFF" strokeOpacity=".35" strokeWidth="2" strokeLinecap="round" />
+        <path d="M397 269C430 266 459 259 478 250" stroke="#FFFFFF" strokeOpacity=".3" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+    </div>
+  );
+}
+
 function AuthScreen() {
   const [mode, setMode] = useState("signIn");
   const [email, setEmail] = useState("");
@@ -534,7 +611,7 @@ function ChatApp({ session }) {
             </div>
             <p className="composer-help">JPG, PNG, WebP, MP4, or WebM · up to 25 MB each · {MAX_ATTACHMENTS} files per message</p>
           </form>
-        </> : <section className="room-welcome"><button aria-controls="mobile-room-menu" aria-expanded={sidebarOpen} className="mobile-rooms-button room-welcome-menu" onClick={() => setSidebarOpen(true)} type="button"><span aria-hidden="true">☰</span> Rooms</button><CreatureGarden /><p className="eyebrow">Your safe space starts here</p><h1>Create a room or join with a private invite.</h1><p>Rooms are not public. An authenticated member or a valid invite code is required before anyone can enter.</p>{notice && <p className="room-welcome-notice" role="status">{notice}</p>}{connection !== "Secure connection active" && <button className="room-welcome-action" onClick={retryConnection} type="button">{connection === "Sign in again to reconnect" ? "Sign in again" : "Retry connection"}</button>}</section>}
+        </> : <section className="room-welcome"><button aria-controls="mobile-room-menu" aria-expanded={sidebarOpen} className="mobile-rooms-button room-welcome-menu" onClick={() => setSidebarOpen(true)} type="button"><span aria-hidden="true">☰</span> Rooms</button><PondRipple /><div className="room-welcome-copy"><p className="eyebrow">A quiet pond for your people</p><h1>A little calm while you wait.</h1><p>Create a room or join with a private invite to bring your friends in.</p>{notice && <p className="room-welcome-notice" role="status">{notice}</p>}{connection !== "Secure connection active" && <button className="room-welcome-action" onClick={retryConnection} type="button">{connection === "Sign in again to reconnect" ? "Sign in again" : "Retry connection"}</button>}</div></section>}
       </section>
     </main>
   );

@@ -106,8 +106,23 @@ input:focus, textarea:focus { border-color: #7770e5; box-shadow: 0 0 0 4px rgba(
 .attach-button { flex: 0 0 auto; width: 36px; height: 36px; margin-bottom: 2px; border: 0; border-radius: 11px; color: #665dd0; background: #f1f0ff; font-size: 23px; line-height: 1; }
 .send-button { flex: 0 0 auto; min-width: 64px; height: 36px; margin-bottom: 2px; border: 0; border-radius: 10px; color: #fff; background: #6258d6; font-size: 12px; font-weight: 800; }.composer-help { margin: 8px 4px 0; color: #9a9eb5; font-size: 10px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
-.room-welcome { position: relative; display: grid; min-height: 100%; place-content: center; overflow: hidden; padding: 45px; color: #697092; text-align: center; }.room-welcome .creature-garden { opacity: .3; }.room-welcome > *:not(.creature-garden):not(.room-welcome-menu) { position: relative; max-width: 510px; }.room-welcome .eyebrow { margin: 0 auto 12px; }.room-welcome h1 { margin: 0; color: #343967; font-size: clamp(31px, 4vw, 50px); letter-spacing: -.06em; line-height: 1.05; }.room-welcome p:last-child { margin: 16px 0 0; line-height: 1.65; }
-.room-welcome .room-welcome-notice { width: min(100%, 510px); margin: 14px auto 0; padding: 11px 14px; border-radius: 12px; color: #745440; background: #fff5e7; font-size: 13px; line-height: 1.5; }.room-welcome-action { justify-self: center; min-height: 42px; margin-top: 14px; padding: 0 16px; border: 0; border-radius: 12px; color: #fff; background: #6258d6; font-weight: 800; }.room-welcome-action:hover { background: #5147c5; }
+.room-welcome { position: relative; display: flex; min-height: 100%; flex: 1; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; padding: clamp(26px, 5vh, 48px); color: #697092; background: radial-gradient(ellipse at 50% 50%, rgba(229, 246, 246, .52), transparent 58%); text-align: center; }
+.pond-scene { position: relative; z-index: 0; width: min(680px, 100%, 90vh); flex: 0 1 auto; aspect-ratio: 1.89; margin: -16px auto -25px; pointer-events: none; }
+.pond-art { display: block; width: 100%; height: 100%; overflow: visible; }
+.pond-ripple { transform-box: fill-box; transform-origin: center; animation: pond-ripple 5.8s ease-out infinite; }
+.pond-ripple-two { animation-delay: 1.9s; }.pond-ripple-three { animation-delay: 3.8s; }
+.pond-drop { transform-box: fill-box; transform-origin: center; animation: pond-drop-pulse 5.8s ease-out infinite; }
+.pond-pad { transform-box: fill-box; transform-origin: center; animation: pond-pad-drift 7s ease-in-out infinite; }.pond-pad-two { animation-delay: -3.3s; }
+.pond-flower { transform-box: fill-box; transform-origin: center; animation: pond-flower-sway 5s ease-in-out infinite; }
+.pond-firefly { transform-box: fill-box; transform-origin: center; animation: pond-firefly 4.8s ease-in-out infinite; }.pond-firefly-two { animation-delay: -1.6s; }.pond-firefly-three { animation-delay: -3.1s; }
+@keyframes pond-ripple { 0% { opacity: 0; transform: scale(.48); } 12% { opacity: .62; } 78% { opacity: .2; } 100% { opacity: 0; transform: scale(3.4); } }
+@keyframes pond-drop-pulse { 0%, 8%, 100% { opacity: .8; transform: scale(.65); } 16% { opacity: 1; transform: scale(1.25); } 35% { opacity: .58; transform: scale(.8); } }
+@keyframes pond-pad-drift { 0%, 100% { translate: 0 0; rotate: 0deg; } 50% { translate: 0 -5px; rotate: 1.5deg; } }
+@keyframes pond-flower-sway { 0%, 100% { rotate: -5deg; } 50% { rotate: 7deg; } }
+@keyframes pond-firefly { 0%, 100% { opacity: .25; translate: 0 0; scale: .8; } 50% { opacity: 1; translate: 3px -7px; scale: 1.2; } }
+.room-welcome-copy { position: relative; z-index: 1; width: min(100%, 510px); }
+.room-welcome .eyebrow { margin: 0 auto 12px; color: #6f75bf; }.room-welcome h1 { margin: 0; color: #343967; font-size: clamp(31px, 4vw, 50px); letter-spacing: -.06em; line-height: 1.05; }.room-welcome-copy > p:not(.eyebrow) { margin: 14px 0 0; line-height: 1.65; }
+.room-welcome .room-welcome-notice { width: min(100%, 510px); margin: 14px auto 0; padding: 11px 14px; border-radius: 12px; color: #745440; background: #fff5e7; font-size: 13px; line-height: 1.5; }.room-welcome-action { min-height: 42px; margin-top: 14px; padding: 0 16px; border: 0; border-radius: 12px; color: #fff; background: #6258d6; font-weight: 800; }.room-welcome-action:hover { background: #5147c5; }
 
 @media (max-width: 860px) {
   .auth-page { grid-template-columns: 1fr; }.auth-story { min-height: 390px; padding: 30px; }.auth-copy { margin-top: 62px; }.auth-copy h1 { max-width: 480px; font-size: 45px; }.auth-panel { padding: 48px 28px; }.creature-mint { left: 69%; bottom: 6%; }.creature-lilac { right: 8%; bottom: 19%; }
@@ -140,7 +155,8 @@ input:focus, textarea:focus { border-color: #7770e5; box-shadow: 0 0 0 4px rgba(
   .attach-button { width: 40px; height: 40px; margin-bottom: 0; }
   .send-button { min-width: 52px; height: 40px; margin-bottom: 0; }
   .room-welcome { min-height: 0; overflow-y: auto; padding: 64px 22px 32px; }
+  .pond-scene { width: min(100%, 90vh); margin: -5px auto -20px; }
   .room-welcome-menu { top: calc(12px + env(safe-area-inset-top, 0px)); left: 14px; min-height: 42px; }
 }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }.pond-ripple, .pond-drop, .pond-pad, .pond-flower, .pond-firefly { animation: none !important; }.pond-ripple { opacity: .22; }.pond-drop { opacity: .7; } }
 
