@@ -268,9 +268,9 @@ function ChatApp({ session }) {
             callback({ token: "" });
           });
         },
-        // Start with HTTP polling so mobile networks and serverless hosts can
-        // connect reliably, then upgrade to WebSocket when it is available.
-        transports: ["polling", "websocket"],
+        // Vercel requires a direct WebSocket transport for Socket.IO; polling
+        // sessions can be routed to another function instance during upgrade.
+        transports: import.meta.env.DEV ? ["polling", "websocket"] : ["websocket"],
         timeout: 10_000,
         reconnectionAttempts: 5,
       });
