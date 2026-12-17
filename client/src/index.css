@@ -162,7 +162,7 @@ input:focus, textarea:focus { border-color: #7770e5; box-shadow: 0 0 0 4px rgba(
 
 /* Full-screen photographic pond lobby with interactive water. */
 .app-shell-lobby { position: relative; isolation: isolate; }
-.app-shell-lobby .room-sidebar { position: relative; z-index: 2; flex: 0 0 290px; background: rgba(25, 30, 51, .78); backdrop-filter: blur(18px); }
+.app-shell-lobby .room-sidebar { position: relative; z-index: 2; flex: 0 0 290px; background: rgba(16, 29, 27, .34); border-right: 1px solid rgba(230, 255, 237, .14); backdrop-filter: blur(8px); }
 .app-shell-lobby .room-welcome { position: fixed; z-index: 0; inset: 0; display: flex; width: 100vw; height: 100vh; height: 100dvh; min-height: 0; flex: none; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; padding: 44px 54px; color: #f3f4e7; background: #0d251e; text-align: center; }
 .app-shell-lobby .pond-scene { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; flex: none; overflow: hidden; margin: 0; border-radius: 0; background-color: #12382d; background-image: url("/images/pond-water.jpeg"); background-position: center 48%; background-size: cover; cursor: crosshair; pointer-events: auto; touch-action: none; }
 .pond-canvas { position: absolute; z-index: 0; inset: 0; display: block; width: 100%; height: 100%; }
